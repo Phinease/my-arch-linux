@@ -1,0 +1,38 @@
+# === 防御性排除:绝不提交任何密钥/隐私(public 仓库)===
+
+# GitHub CLI / token
+**/hosts.yml
+**/gh/
+*token*
+*.token
+
+# 通用密钥
+*.key
+*.pem
+id_rsa*
+id_ed25519*
+id_ecdsa*
+*.gpg
+*credentials*
+*secret*
+.env
+.env.*
+
+# clash-verge / 代理订阅
+*clash*
+*verge*
+*subscribe*
+*.yaml.bak
+
+# shell 历史 / 会话状态
+*_history
+.zsh_history
+.bash_history
+.claude.json
+.claude/
+
+# 缓存 / 临时
+*.cache
+*.swp
+*~
+.DS_Store

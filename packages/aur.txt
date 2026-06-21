@@ -1,0 +1,12 @@
+clash-verge-rev-bin 2.5.1-1
+grimblast-git r153.41dbcac-1
+hyprshade 5.0.0-1
+icu75 75.1-9
+paru 2.1.0-2
+python-imageio-ffmpeg 0.6.0-2
+python-pywalfox 2.7.4-1
+python-screeninfo 0.8.1-2
+python310 3.10.19-1
+visual-studio-code-bin 1.125.1-1
+waypaper 2.8-1
+yay 13.0.1-1

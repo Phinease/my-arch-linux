@@ -1,0 +1,197 @@
+# -----------------------------------------------------
+# 自定义 ZSH 配置 - 解决粘贴和高亮问题
+# -----------------------------------------------------
+
+# =====================================================
+# 问题1 & 2: 修复粘贴行为
+# =====================================================
+
+# 保持 bracketed paste 开启（防止空格丢失）
+# 但在粘贴后去除末尾的空行
+
+# 自定义粘贴处理：去除末尾换行但保留内容
+bracketed-paste-magic() {
+    zle .bracketed-paste
+    # 只去除末尾的换行符，不动其他内容
+    LBUFFER="${LBUFFER%$'\n'}"
+}
+zle -N bracketed-paste bracketed-paste-magic
+
+# =====================================================
+# 问题3: 全局输出高亮 error/warning 等关键词
+# =====================================================
+
+# 高亮关键词的 sed 表达式
+__hl_sed_args=(
+    -e 's/\b\([Ee]rror\|ERROR\|FATAL\|fatal\|FAIL\|fail\|Failed\|failed\)\b/\x1b[1;31m&\x1b[0m/g'
+    -e 's/\b\([Ww]arning\|WARNING\|WARN\|warn\)\b/\x1b[1;33m&\x1b[0m/g'
+    -e 's/\b\([Ss]uccess\|SUCCESS\|OK\|ok\|PASS\|pass\|Passed\|passed\)\b/\x1b[1;32m&\x1b[0m/g'
+    -e 's/\b\([Ii]nfo\|INFO\|NOTE\|note\|Notice\|notice\)\b/\x1b[1;36m&\x1b[0m/g'
+    -e 's/\b\([Dd]ebug\|DEBUG\)\b/\x1b[1;35m&\x1b[0m/g'
+)
+
+# 手动高亮函数（备用）
+highlight_output() {
+    "$@" 2>&1 | sed "${__hl_sed_args[@]}"
+}
+alias hl='highlight_output'
+
+# =====================================================
+# 全局自动高亮开关
+# =====================================================
+# 设为 1 启用全局高亮，设为 0 关闭
+AUTO_HIGHLIGHT=1
+
+# 不需要高亮的命令（交互式程序、编辑器等）
+__hl_blacklist=(
+    vim nvim vi nano emacs
+    htop top btop
+    less more man
+    ssh fzf
+    git   # git 有自己的颜色
+    ls    # ls 有自己的颜色
+    grep rg  # 有自己的颜色
+    cat bat  # 可能查看二进制
+    python python3 node  # 交互式解释器
+    zsh bash sh
+    sudo  # 让 sudo 后面的命令自己处理
+    cd pwd echo printf
+    export unset source
+    droid  # factory droid
+)
+
+# 检查命令是否在黑名单中
+__hl_is_blacklisted() {
+    local cmd="$1"
+    local item
+    for item in "${__hl_blacklist[@]}"; do
+        [[ "$cmd" == "$item" ]] && return 0
+    done
+    return 1
+}
+
+# preexec: 在每个命令执行前调用
+__hl_preexec() {
+    [[ "$AUTO_HIGHLIGHT" != "1" ]] && return
+    
+    # 获取命令的第一个词（实际命令名）
+    local cmd="${1%% *}"
+    # 处理 sudo 的情况
+    if [[ "$cmd" == "sudo" ]]; then
+        cmd="${1#sudo }"
+        cmd="${cmd%% *}"
+    fi
+    
+    # 如果在黑名单中，不处理
+    __hl_is_blacklisted "$cmd" && return
+    
+    # 设置标记，让 precmd 知道需要处理
+    __hl_active=1
+}
+
+# 使用 script 或 unbuffer 来捕获输出并高亮
+# 这个方案比较复杂，我们用更简单的方式：
+# 通过修改 PROMPT_COMMAND 在命令结束后无法修改输出
+# 所以全局自动高亮需要用另一种方式
+
+# 更实用的方案：提供一个快捷键来"重放"上一个命令并高亮
+# 按 Ctrl+H 重新运行上一个命令并高亮输出
+hl-last-command() {
+    local last_cmd=$(fc -ln -1)
+    echo ">>> 高亮重放: $last_cmd"
+    eval "$last_cmd" 2>&1 | sed "${__hl_sed_args[@]}"
+}
+zle -N hl-last-command
+bindkey '^H' hl-last-command  # Ctrl+H
+
+# =====================================================
+# 简单方案：为常用的构建/编译命令设置别名
+# =====================================================
+alias latexmk='hl latexmk'
+alias xelatex='hl xelatex'
+alias pdflatex='hl pdflatex'
+alias lualatex='hl lualatex'
+alias biber='hl biber'
+alias bibtex='hl bibtex'
+alias make='hl make'
+alias cmake='hl cmake'
+alias cargo='hl cargo'
+alias npm='hl npm'
+alias yarn='hl yarn'
+alias pnpm='hl pnpm'
+alias go='hl go'
+alias rustc='hl rustc'
+alias gcc='hl gcc'
+alias g++='hl g++'
+alias clang='hl clang'
+alias javac='hl javac'
+alias mvn='hl mvn'
+alias gradle='hl gradle'
+alias pip='hl pip'
+alias pip3='hl pip3'
+alias pytest='hl pytest'
+alias jest='hl jest'
+
+# 快速开关全局高亮
+alias hl-on='AUTO_HIGHLIGHT=1; echo "全局高亮已开启"'
+alias hl-off='AUTO_HIGHLIGHT=0; echo "全局高亮已关闭"'
+
+# =====================================================
+# 额外优化
+# =====================================================
+
+# 让历史记录不保存重复的命令
+setopt HIST_IGNORE_DUPS
+setopt HIST_IGNORE_ALL_DUPS
+setopt HIST_FIND_NO_DUPS
+
+# 共享历史记录
+setopt SHARE_HISTORY
+
+# =====================================================
+# 历史子串搜索（zsh-history-substring-search 插件）
+# =====================================================
+source ~/.zsh/plugins/zsh-history-substring-search/zsh-history-substring-search.zsh
+
+# 高亮颜色配置
+HISTORY_SUBSTRING_SEARCH_HIGHLIGHT_FOUND='bg=green,fg=white,bold'      # 匹配到时的颜色
+HISTORY_SUBSTRING_SEARCH_HIGHLIGHT_NOT_FOUND='bg=red,fg=white,bold'    # 未匹配时的颜色
+
+# 绑定上下键
+bindkey "^[[A" history-substring-search-up    # 上键
+bindkey "^[[B" history-substring-search-down  # 下键
+bindkey "^[OA" history-substring-search-up    # 上键（兼容）
+bindkey "^[OB" history-substring-search-down  # 下键（兼容）
+
+# 让 nnn 知道插件快捷键（这里把 p 绑定到 preview-tui）
+export NNN_PLUG='p:preview-tui'
+
+# 单实例用固定 FIFO（官方 Wiki 也给了这个示例）
+export NNN_FIFO=/tmp/nnn.fifo
+
+# 预览窗口占比 70%
+export NNN_SPLITSIZE=70
+
+# 默认启用预览
+alias nnn='nnn -a -Pp'
+
+export PATH="$HOME/go/bin:$PATH"
+
+# =====================================================
+# 命令行代理（默认走本地代理 7897）
+# =====================================================
+export http_proxy=http://127.0.0.1:7897
+export https_proxy=http://127.0.0.1:7897
+export all_proxy=socks5://127.0.0.1:7897
+# 大写变量名一并设置（部分工具只认大写）
+export HTTP_PROXY=http://127.0.0.1:7897
+export HTTPS_PROXY=http://127.0.0.1:7897
+export ALL_PROXY=socks5://127.0.0.1:7897
+# 本地/内网地址不走代理
+export no_proxy="localhost,127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+export NO_PROXY="$no_proxy"
+
+# 临时开关代理(当前会话生效)
+alias proxy-off='unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY; echo "代理已关闭(本会话)"'
+alias proxy-on='export http_proxy=http://127.0.0.1:7897 https_proxy=http://127.0.0.1:7897 all_proxy=socks5://127.0.0.1:7897 HTTP_PROXY=http://127.0.0.1:7897 HTTPS_PROXY=http://127.0.0.1:7897 ALL_PROXY=socks5://127.0.0.1:7897; echo "代理已开启(本会话)"'
+alias proxy-status='echo "http_proxy=$http_proxy"; echo "all_proxy=$all_proxy"'
